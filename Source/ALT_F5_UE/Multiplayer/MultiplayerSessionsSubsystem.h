@@ -6,7 +6,9 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "OnlineSubsystem.h"
 #include "Interfaces/OnlineSessionInterface.h"
+#include "OnlineSessionSettings.h"
 #include "MultiplayerSessionsSubsystem.generated.h"
+
 
 /**
  * 
@@ -28,8 +30,15 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void FindServer(FString ServerName);
 	void OnCreateSessionComplete(FName SessionName, bool WasSuccessful);
+	void OnDestroySessionComplete(FName SessionName, bool WasSuccessful);
+	void OnFindSessionsComplete(bool WasSuccessful);
 
-private:
 	IOnlineSessionPtr SessionInterface;
 	IOnlineSubsystem* OnlineSubSystem;
+	
+	bool CreateServerAfterDestroy;
+	FString DestroyServerName;
+	FString ServerNameTofind;
+
+	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 };

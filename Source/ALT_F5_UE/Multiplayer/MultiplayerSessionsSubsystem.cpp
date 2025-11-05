@@ -2,11 +2,15 @@
 
 
 #include "MultiplayerSessionsSubsystem.h"
-#include "OnlineSessionSettings.h"
+#include "Online/OnlineSessionNames.h"
 
 UMultiplayerSessionsSubsystem::UMultiplayerSessionsSubsystem()
 {
 	//PrintString("MSS Constructor");
+
+	CreateServerAfterDestroy = false;
+	DestroyServerName = "";
+	ServerNameTofind = "";
 }
 
 void UMultiplayerSessionsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -26,8 +30,17 @@ void UMultiplayerSessionsSubsystem::Initialize(FSubsystemCollectionBase& Collect
 		if (SessionInterface)
 		{
 			PrintString("Session Interface is valid");
+
+			// Binds function for OnCreateSessionCompleteDelegates 
 			SessionInterface->OnCreateSessionCompleteDelegates.AddUObject(this,
 				&UMultiplayerSessionsSubsystem::OnCreateSessionComplete);
+
+			// Binds function for OnCreateSessionCompleteDelegates
+			SessionInterface->OnDestroySessionCompleteDelegates.AddUObject(this,
+				&UMultiplayerSessionsSubsystem::OnDestroySessionComplete);
+
+			SessionInterface->OnFindSessionsCompleteDelegates.AddUObject(this,
+				&UMultiplayerSessionsSubsystem::OnFindSessionsComplete);
 		}
 	}
 }
@@ -55,7 +68,7 @@ void UMultiplayerSessionsSubsystem::CreateServer(FString ServerName)
 		PrintString("Server Name cannot be empty");
 		return;
 	}
-
+ 
 	FName MySessionName = FName("ALT_F5_UE Session Name");
 
 	// Checks if this session already exists, if it does then destroy it
@@ -65,10 +78,13 @@ void UMultiplayerSessionsSubsystem::CreateServer(FString ServerName)
 		FString Msg = FString::Printf(TEXT("Session with name %s already exists, destroying it"),
 			* MySessionName.ToString());
 		PrintString(Msg);
+		CreateServerAfterDestroy = true;
+		DestroyServerName = ServerName;
 		SessionInterface->DestroySession(MySessionName);
 		return;
 	}
-	
+
+	// Sets up settings for session
 	FOnlineSessionSettings SessionSettings;
 	SessionSettings.bAllowJoinInProgress = true;
 	SessionSettings.bIsDedicated = false;
@@ -77,12 +93,15 @@ void UMultiplayerSessionsSubsystem::CreateServer(FString ServerName)
 	SessionSettings.bUseLobbiesIfAvailable = true;
 	SessionSettings.bUsesPresence = true;
 	SessionSettings.bAllowJoinViaPresence = true;
-	bool IsLan = false;
+	
+	bool IsLAN = false;
 	if (OnlineSubSystem->GetSubsystemName() == "NULL")
 	{
-		IsLan = true; 
+		IsLAN = true; 
 	}
-	SessionSettings.bIsLANMatch = IsLan; // TRUE ONLY FOR NULL SUBSYSTEM!!! False for steam
+	SessionSettings.bIsLANMatch = IsLAN; // TRUE ONLY FOR NULL SUBSYSTEM!!! False for steam
+	SessionSettings.Set(FName("SERVER_NAME"), ServerName,
+		EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 	
 	SessionInterface->CreateSession(0, MySessionName, SessionSettings);
 }
@@ -90,6 +109,27 @@ void UMultiplayerSessionsSubsystem::CreateServer(FString ServerName)
 void UMultiplayerSessionsSubsystem::FindServer(FString ServerName)
 {
 	PrintString("Find Server");
+
+	if (ServerName.IsEmpty())
+	{
+		PrintString("Server Name cannot be empty");
+		return;	
+	}
+
+	SessionSearch = MakeShareable(new FOnlineSessionSearch());
+	bool IsLAN = false;
+	if (OnlineSubSystem->GetSubsystemName() == "NULL")
+	{
+		IsLAN = true; 
+	}
+	SessionSearch->bIsLanQuery = IsLAN;
+	SessionSearch->MaxSearchResults = 9999;
+	SessionSearch->QuerySettings.Set(SEARCH_PRESENCE, // Search presence works for 5.5 but will be deprecated!!! 
+		true, EOnlineComparisonOp::Equals);
+
+	ServerNameTofind = ServerName;
+	
+	SessionInterface->FindSessions(0, SessionSearch.ToSharedRef());
 }
 
 void UMultiplayerSessionsSubsystem::OnCreateSessionComplete(FName SessionName, bool WasSuccessful)
@@ -98,6 +138,53 @@ void UMultiplayerSessionsSubsystem::OnCreateSessionComplete(FName SessionName, b
 
 	if (WasSuccessful)
 	{
-		GetWorld()->ServerTravel("/Game/FirstPerson/Maps/FirstPersonMap?listen");
+		GetWorld()->ServerTravel("/Game/FirstPerson/Maps/FirstPersonMap?listen"); // Later needs replacement for an actual map
 	}
 }
+
+void UMultiplayerSessionsSubsystem::OnDestroySessionComplete(FName SessionName, bool WasSuccessful)
+{
+	FString Msg = FString::Printf(TEXT("On Destroy Session Name %s Complete: %d"),
+		*SessionName.ToString(), WasSuccessful);
+	PrintString(Msg);
+
+	if (CreateServerAfterDestroy)
+	{
+		CreateServerAfterDestroy = false;
+		CreateServer(DestroyServerName);  
+	}
+}
+
+void UMultiplayerSessionsSubsystem::OnFindSessionsComplete(bool WasSuccessful)
+{
+	PrintString(FString::Printf(TEXT("On Find Session Complete: %d"), WasSuccessful));
+
+	if (!WasSuccessful) return;
+	if(ServerNameTofind.IsEmpty()) return;
+	
+	// Searches through all results of session search
+	TArray<FOnlineSessionSearchResult> Results = SessionSearch->SearchResults;
+	if (Results.Num() > 0)
+	{
+		FString Msg = FString::Printf(TEXT("%d sessions found"), Results.Num());
+		PrintString(Msg);
+
+		for (FOnlineSessionSearchResult Result : Results)
+		{
+			if (Result.IsValid())
+			{
+				FString ServerName = "No-name";
+				Result.Session.SessionSettings.Get(FName("SERVER_NAME"), ServerName  );
+
+				FString Msg2 = FString::Printf(TEXT("Server name: %s"), *ServerName);
+				PrintString(Msg2);
+			}
+		}
+	}
+	else
+	{
+		PrintString("Zero sessions found");
+	}
+
+}
+
