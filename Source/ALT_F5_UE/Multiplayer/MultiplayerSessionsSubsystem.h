@@ -32,6 +32,7 @@ public:
 	void OnCreateSessionComplete(FName SessionName, bool WasSuccessful);
 	void OnDestroySessionComplete(FName SessionName, bool WasSuccessful);
 	void OnFindSessionsComplete(bool WasSuccessful);
+	void OnJoinSessionsComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 
 	IOnlineSessionPtr SessionInterface;
 	IOnlineSubsystem* OnlineSubSystem;
@@ -39,6 +40,7 @@ public:
 	bool CreateServerAfterDestroy;
 	FString DestroyServerName;
 	FString ServerNameTofind;
+	FName MySessionName;
 
 	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 };
