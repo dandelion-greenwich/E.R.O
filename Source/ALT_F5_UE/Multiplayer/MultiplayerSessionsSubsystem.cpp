@@ -192,6 +192,8 @@ void UMultiplayerSessionsSubsystem::OnFindSessionsComplete(bool WasSuccessful)
 		}
 		if (CorrectResult)
 		{
+			CorrectResult->Session.SessionSettings.bUsesPresence = true;
+			CorrectResult->Session.SessionSettings.bUseLobbiesIfAvailable = true;
 			SessionInterface->JoinSession(0, MySessionName, *CorrectResult);
 		}
 		else
