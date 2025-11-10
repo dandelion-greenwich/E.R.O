@@ -72,6 +72,7 @@ void UMultiplayerSessionsSubsystem::CreateServer(FString ServerName)
 	if (ServerName.IsEmpty())
 	{
 		PrintString("Server Name cannot be empty");
+		ServerCreateDel.Broadcast(false);
 		return;
 	}
 	
@@ -117,6 +118,7 @@ void UMultiplayerSessionsSubsystem::FindServer(FString ServerName)
 	if (ServerName.IsEmpty())
 	{
 		PrintString("Server Name cannot be empty");
+		ServerJoinDel.Broadcast(false);
 		return;	
 	}
 
@@ -139,7 +141,8 @@ void UMultiplayerSessionsSubsystem::FindServer(FString ServerName)
 void UMultiplayerSessionsSubsystem::OnCreateSessionComplete(FName SessionName, bool WasSuccessful)
 {
 	PrintString(FString::Printf(TEXT("On Create Session Complete: %d"), WasSuccessful));
-
+	ServerCreateDel.Broadcast(WasSuccessful);
+	
 	if (WasSuccessful)
 	{
 		GetWorld()->ServerTravel("/Game/FirstPerson/Maps/FirstPersonMap?listen"); // Later needs replacement for an actual map
@@ -200,16 +203,19 @@ void UMultiplayerSessionsSubsystem::OnFindSessionsComplete(bool WasSuccessful)
 		{
 			PrintString(FString::Printf(TEXT("Couldn't find server with name: %s"), *ServerNameTofind));
 			ServerNameTofind = "";
+			ServerJoinDel.Broadcast(false);
 		}
 	}
 	else
 	{
 		PrintString("Zero sessions found");
+		ServerJoinDel.Broadcast(false);
 	}
 }
 
 void UMultiplayerSessionsSubsystem::OnJoinSessionsComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
 {
+	ServerJoinDel.Broadcast(Result == EOnJoinSessionCompleteResult::Success);
 	if (Result == EOnJoinSessionCompleteResult::Success)
 	{
 		FString Msg = FString::Printf(TEXT("Succsefully joined session %s"), *SessionName.ToString());
