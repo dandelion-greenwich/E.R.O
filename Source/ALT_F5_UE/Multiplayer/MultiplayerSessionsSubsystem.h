@@ -4,7 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "OnlineSubsystem.h"
+#include "Interfaces/OnlineSessionInterface.h"
+#include "OnlineSessionSettings.h"
 #include "MultiplayerSessionsSubsystem.generated.h"
+
 
 /**
  * 
@@ -21,4 +25,22 @@ public:
 	void Deinitialize() override;
 
 	void PrintString(const FString& String);
+	UFUNCTION(BlueprintCallable)
+	void CreateServer(FString ServerName);
+	UFUNCTION(BlueprintCallable)
+	void FindServer(FString ServerName);
+	void OnCreateSessionComplete(FName SessionName, bool WasSuccessful);
+	void OnDestroySessionComplete(FName SessionName, bool WasSuccessful);
+	void OnFindSessionsComplete(bool WasSuccessful);
+	void OnJoinSessionsComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
+
+	IOnlineSessionPtr SessionInterface;
+	IOnlineSubsystem* OnlineSubSystem;
+	
+	bool CreateServerAfterDestroy;
+	FString DestroyServerName;
+	FString ServerNameTofind;
+	FName MySessionName;
+
+	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 };
