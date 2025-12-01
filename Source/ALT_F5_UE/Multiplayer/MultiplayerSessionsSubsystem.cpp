@@ -145,7 +145,7 @@ void UMultiplayerSessionsSubsystem::OnCreateSessionComplete(FName SessionName, b
 	
 	if (WasSuccessful)
 	{
-		GetWorld()->ServerTravel("/Game/FirstPerson/Maps/FirstPersonMap?listen"); // Later needs replacement for an actual map
+		GetWorld()->ServerTravel("/Game/Island?listen"); // Later needs replacement for an actual map
 	}
 }
 
